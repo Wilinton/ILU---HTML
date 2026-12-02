@@ -1,0 +1,1146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inventario y Ventas</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+<style>
+:root{--bg:#f4f5f8;--card:#fff;--ink:#1d2433;--mut:#6b7385;--line:#e3e6ec;--pri:#2f5bea;--ok:#12865a;--bad:#c23b3b;--s1:#2f5bea;--s2:#d9822b;--warn:#b7791f}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+header{background:#1d2433;color:#fff;padding:12px 18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;flex:1}
+.badge{font-size:12px;padding:3px 9px;border-radius:20px;background:#ffffff22}
+header button{background:#ffffff1a;color:#fff;border:0;border-radius:8px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
+nav{display:flex;gap:4px;padding:8px 14px;background:#fff;border-bottom:1px solid var(--line);overflow-x:auto;position:sticky;top:0;z-index:5}
+nav button{border:0;background:none;padding:9px 14px;border-radius:8px;font:inherit;color:var(--mut);cursor:pointer;white-space:nowrap}
+nav button.on{background:#e8eefc;color:var(--pri);font-weight:600}
+main{max-width:1240px;margin:0 auto;padding:18px}
+h2{font-size:17px;margin:22px 0 10px}
+h2:first-child{margin-top:0}
+h3.ct{font-size:14px;margin:0 0 10px;color:var(--ink)}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.g2{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(460px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.kpi .l{font-size:11.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.kpi .v{font-size:23px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .s{font-size:12px;color:var(--mut);margin-top:3px}
+.kpi.s1{border-top:4px solid var(--s1)} .kpi.s2{border-top:4px solid var(--s2)} .kpi.main{border-top:4px solid var(--ok)}
+.chartbox{position:relative;height:300px}
+.chartbox.sm{height:260px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:11.5px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.03em;background:#fafbfc}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tfoot td{font-weight:700;background:#fafbfc}
+td b{white-space:nowrap}
+tr.anulada td{color:#aab;text-decoration:line-through}
+.tw{overflow-x:auto}
+input,select,textarea{font:inherit;padding:9px 10px;border:1px solid #cfd4dd;border-radius:8px;width:100%;background:#fff;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:2px solid #2f5bea55;border-color:var(--pri)}
+label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
+.f{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:end}
+.btn{border:0;background:var(--pri);color:#fff;padding:10px 16px;border-radius:8px;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.sec{background:#eef0f4;color:var(--ink)} .btn.bad{background:var(--bad)} .btn.ok{background:var(--ok)}
+.btn.xl{background:#1d6f42} .btn.pdf{background:#b3261e}
+.btn.sm{padding:5px 9px;font-size:13px;font-weight:500}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.between{justify-content:space-between}
+.pos{color:var(--ok)} .neg{color:var(--bad)} .mut{color:var(--mut)} .warn{color:var(--warn)}
+.bar{height:12px;background:#eef0f4;border-radius:6px;overflow:hidden}
+.bar>div{height:100%;background:var(--ok)}
+.mini{height:8px;background:#eef0f4;border-radius:5px;overflow:hidden;min-width:70px}
+.mini>div{height:100%;background:var(--pri)}
+.split{display:flex;height:30px;border-radius:8px;overflow:hidden;font-size:12.5px;color:#fff;font-weight:600}
+.split div{display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden}
+.precio-real{border:2px solid var(--pri)!important;font-size:22px;font-weight:700;background:#f3f6ff}
+.resumen-venta{display:grid;grid-template-columns:1fr auto;gap:6px 16px;font-size:15px}
+.resumen-venta .t{font-size:19px;font-weight:700}
+.hide{display:none!important}
+.pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;background:#eef0f4;white-space:nowrap}
+.pill.disp{background:#e3f5ec;color:var(--ok)} .pill.bajo{background:#fdf3e1;color:var(--warn)} .pill.agot{background:#fdecec;color:var(--bad)}
+.code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:#f1f3f7;padding:2px 6px;border-radius:5px;white-space:nowrap}
+.alert{background:#fff8e6;border:1px solid #f1d8a0;border-radius:10px;padding:12px 14px;margin-bottom:12px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1d2433;color:#fff;padding:11px 18px;border-radius:10px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:50;max-width:90vw}
+#toast.on{opacity:1} #toast.err{background:var(--bad)}
+.modal-bg{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;z-index:40;padding:16px}
+.modal{background:#fff;border-radius:14px;padding:20px;max-width:540px;width:100%;max-height:90vh;overflow:auto}
+.modal h3{margin:0 0 14px}
+.center{max-width:560px;margin:40px auto}
+code{background:#f1f3f7;border-radius:6px;font-size:12.5px;padding:1px 4px}
+small.help{display:block;color:var(--mut);font-size:12px;margin-top:4px}
+@media(max-width:600px){main{padding:12px}.kpi .v{font-size:19px}.g2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Inventario y Ventas</h1>
+  <span class="badge" id="modoBadge">Sin conectar</span>
+  <span class="badge hide" id="who"></span>
+  <button id="btnSalir" class="hide">Cerrar sesión</button>
+</header>
+
+<nav id="nav" class="hide">
+  <button data-tab="dashboard" class="on">Dashboard</button>
+  <button data-tab="vender">Registrar venta</button>
+  <button data-tab="inventario">Inventario y disponibilidad</button>
+  <button data-tab="ventas">Historial de ventas</button>
+  <button data-tab="gastos">Gastos</button>
+  <button data-tab="cambios">Cambios en el sistema</button>
+  <button data-tab="ajustes">Ajustes</button>
+</nav>
+
+<main>
+  <section id="setup" class="hide center">
+    <div class="card">
+      <h2>Conectar base de datos</h2>
+      <p class="mut">Pega aquí la configuración web de tu proyecto Firebase (Consola de Firebase, Configuración del proyecto, Tus apps, objeto <code>firebaseConfig</code>).</p>
+      <textarea id="cfgTxt" rows="9" placeholder='const firebaseConfig = {
+  apiKey: "...",
+  authDomain: "...",
+  projectId: "...",
+  storageBucket: "...",
+  messagingSenderId: "...",
+  appId: "..."
+};'></textarea>
+      <p id="cfgErr" class="neg hide"></p>
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="btnConectar">Conectar Firebase</button>
+        <button class="btn sec" id="btnLocal">Probar en modo local</button>
+      </div>
+      <small class="help">El modo local guarda los datos solo en este navegador. Sirve para probar antes de conectar Firebase.</small>
+    </div>
+  </section>
+
+  <section id="login" class="hide center">
+    <div class="card">
+      <h2>Iniciar sesión</h2>
+      <div class="f" style="grid-template-columns:1fr">
+        <div><label>Usuario</label><input id="lgMail" autocomplete="username" autocapitalize="none" spellcheck="false"></div>
+        <div><label>Contraseña</label><input id="lgPass" type="password" autocomplete="current-password"></div>
+      </div>
+      <p id="lgErr" class="neg hide"></p>
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="btnLogin">Entrar</button>
+        
+      </div>
+      <small class="help">La sesión queda abierta en este navegador hasta que presiones Cerrar sesión.</small>
+    </div>
+  </section>
+
+  <section id="app" class="hide"></section>
+</main>
+
+<div id="toast"></div>
+<div id="modalRoot"></div>
+
+<script type="module">
+/* ================= Conexión Firebase (proyecto ventas-jw) ================= */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCZM2jt26o7zjO4exrut20GZaJTvooFeVk",
+  authDomain: "ventas-jw.firebaseapp.com",
+  projectId: "ventas-jw",
+  storageBucket: "ventas-jw.firebasestorage.app",
+  messagingSenderId: "120899120555",
+  appId: "1:120899120555:web:c9ac7600badea1f0e8b6ee"
+};
+
+// Firebase Authentication desactivado: el acceso se valida aquí mismo en el HTML
+const REQUIERE_LOGIN = false;
+// Usuarios del sistema: nombre de usuario -> SHA-256 de la contraseña (no se guarda la contraseña en texto)
+const USUARIOS = {
+  'ventas': '0a9e74930eced410d491281ab8c11e5261a379ebf7682a0c06e7437c3dd6b730', // ventas88
+};
+
+/* ================= Utilidades ================= */
+const $ = s => document.querySelector(s);
+const r2 = n => Math.round((Number(n) || 0) * 100) / 100;
+const fmt = n => (Number(n) || 0).toLocaleString('es-GT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const Q = n => 'Q ' + fmt(n);
+const pct = n => (isFinite(n) ? (n * 100).toFixed(1) : '0.0') + '%';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sum = (arr, f) => arr.reduce((a, x) => a + (Number(f(x)) || 0), 0);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const cu = p => p.cantidadComprada ? p.costoTotal / p.cantidadComprada : 0;
+const cls = n => n > 0.004 ? 'pos' : n < -0.004 ? 'neg' : '';
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+function hoy() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function fechaCorta(f) { const [y, m, d] = f.split('-'); return d + '/' + m; }
+const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+const nombreMes = ym => { const [y, m] = ym.split('-'); return MESES[+m - 1] + ' ' + y; };
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+let toastT;
+function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.className = 'on' + (err ? ' err' : ''); clearTimeout(toastT); toastT = setTimeout(() => t.className = '', 3400); }
+function modal(html) { $('#modalRoot').innerHTML = `<div class="modal-bg"><div class="modal">${html}</div></div>`; }
+function cerrarModal() { $('#modalRoot').innerHTML = ''; }
+$('#modalRoot').addEventListener('click', e => { if (e.target.classList.contains('modal-bg') || e.target.dataset.close !== undefined) cerrarModal(); });
+
+/* ================= Catálogo base ================= */
+const CATS_DEF = [
+  { nombre: 'Ropa interior', prefijo: 'RI' },
+  { nombre: 'Pantalones', prefijo: 'PA' },
+  { nombre: 'Palazos', prefijo: 'PZ' },
+  { nombre: 'Vestidos', prefijo: 'VE' },
+  { nombre: 'Bodies y blusas', prefijo: 'BD' },
+  { nombre: 'Accesorios', prefijo: 'AC' },
+];
+/* Mercadería de diciembre (del PDF) con categoría y código */
+const SEED = [
+  { codigo: 'RI-001', nombre: 'Brasier Kitty', categoria: 'Ropa interior', cantidad: 12, costoTotal: 195, precioSugerido: 30 },
+  { codigo: 'PA-001', nombre: 'Pantalón Kalua', categoria: 'Pantalones', cantidad: 6, costoTotal: 600, precioSugerido: 200 },
+  { codigo: 'PA-002', nombre: 'Pantalón gris', categoria: 'Pantalones', cantidad: 6, costoTotal: 480, precioSugerido: 180 },
+  { codigo: 'AC-001', nombre: 'Calcetas', categoria: 'Accesorios', cantidad: 3, costoTotal: 105, precioSugerido: 70 },
+  { codigo: 'PZ-001', nombre: 'Palazo con cinta', categoria: 'Palazos', cantidad: 12, costoTotal: 300, precioSugerido: 150 },
+  { codigo: 'VE-001', nombre: 'Vestidos', categoria: 'Vestidos', cantidad: 6, costoTotal: 350, precioSugerido: 160 },
+  { codigo: 'PZ-002', nombre: 'Palazo con cincho', categoria: 'Palazos', cantidad: 6, costoTotal: 350, precioSugerido: 160 },
+  { codigo: 'BD-001', nombre: 'Body líneas', categoria: 'Bodies y blusas', cantidad: 6, costoTotal: 300, precioSugerido: 150 },
+];
+function nuevoProducto(o) {
+  const cantidad = Number(o.cantidad) || 0, costoTotal = r2(o.costoTotal);
+  return { codigo: (o.codigo || '').toUpperCase().trim(), nombre: o.nombre.trim(), categoria: o.categoria || 'Sin categoría', lote: o.lote || 'Diciembre 2026',
+    cantidadComprada: cantidad, stock: cantidad, costoTotal, costoUnitario: cantidad ? r2(costoTotal / cantidad) : 0, precioSugerido: r2(o.precioSugerido), creado: Date.now() };
+}
+
+/* ================= Adaptador LOCAL ================= */
+const LS_DATA = 'invventas_data_v1';
+const Local = {
+  nombre: 'Modo local',
+  async init() { try { this.d = JSON.parse(lsGet(LS_DATA)); } catch (e) {} if (!this.d) this.d = { productos: {}, ventas: {}, gastos: {}, config: {} }; this.d.cambios ??= {}; },
+  save() { lsSet(LS_DATA, JSON.stringify(this.d)); this.emit(); },
+  emit() {
+    const a = o => Object.entries(o).map(([id, v]) => ({ id, ...v }));
+    this.cb && this.cb({ productos: a(this.d.productos), ventas: a(this.d.ventas), gastos: a(this.d.gastos), cambios: a(this.d.cambios), config: this.d.config.general || {} });
+  },
+  subscribe(cb) { this.cb = cb; this.emit(); },
+  async add(c, o) { const id = uid(); this.d[c][id] = o; this.save(); return id; },
+  async update(c, id, o) { Object.assign(this.d[c][id], o); this.save(); },
+  async remove(c, id) { delete this.d[c][id]; this.save(); },
+  async setConfig(o) { this.d.config.general = { ...(this.d.config.general || {}), ...o }; this.save(); },
+  async venta(v) {
+    const p = this.d.productos[v.productoId];
+    if (!p) throw Error('El producto no existe');
+    if (p.stock < v.cantidad) throw Error('Stock insuficiente (quedan ' + p.stock + ')');
+    p.stock -= v.cantidad; this.d.ventas[uid()] = v; this.save();
+  },
+  async anular(id) {
+    const v = this.d.ventas[id]; if (!v || v.anulada) return;
+    const p = this.d.productos[v.productoId]; if (p) p.stock += v.cantidad;
+    v.anulada = true; v.anuladaEn = Date.now(); this.save();
+  },
+  async reabastecer(id, unidades, costo) {
+    const p = this.d.productos[id];
+    p.cantidadComprada += unidades; p.stock += unidades; p.costoTotal = r2(p.costoTotal + costo);
+    p.costoUnitario = r2(p.costoTotal / p.cantidadComprada); this.save();
+  },
+};
+
+/* ================= Adaptador FIREBASE ================= */
+const FB = {
+  nombre: 'Firebase',
+  async init(cfg) {
+    const base = 'https://www.gstatic.com/firebasejs/10.12.2/';
+    const [app, fs, au] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-firestore.js'), import(base + 'firebase-auth.js')]);
+    this.fs = fs; this.au = au;
+    this.app = app.initializeApp(cfg);
+    this.db = fs.getFirestore(this.app);
+    this.auth = au.getAuth(this.app);
+  },
+  onAuth(cb) { this.au.onAuthStateChanged(this.auth, cb); },
+  login(e, p) { return this.au.signInWithEmailAndPassword(this.auth, e, p); },
+  logout() { this.unsubscribe(); return this.au.signOut(this.auth); },
+  subscribe(cb) {
+    const { collection, onSnapshot, doc } = this.fs;
+    const st = { productos: [], ventas: [], gastos: [], cambios: [], config: {} };
+    const err = e => toast('Error de Firebase: ' + e.message, true);
+    this.unsubs = ['productos', 'ventas', 'gastos', 'cambios'].map(c =>
+      onSnapshot(collection(this.db, c), snap => { st[c] = snap.docs.map(d => ({ id: d.id, ...d.data() })); cb({ ...st }); }, err));
+    this.unsubs.push(onSnapshot(doc(this.db, 'config', 'general'), d => { st.config = d.exists() ? d.data() : {}; cb({ ...st }); }, err));
+  },
+  unsubscribe() { (this.unsubs || []).forEach(u => u()); this.unsubs = []; },
+  add(c, o) { return this.fs.addDoc(this.fs.collection(this.db, c), o).then(r => r.id); },
+  update(c, id, o) { return this.fs.updateDoc(this.fs.doc(this.db, c, id), o); },
+  remove(c, id) { return this.fs.deleteDoc(this.fs.doc(this.db, c, id)); },
+  setConfig(o) { return this.fs.setDoc(this.fs.doc(this.db, 'config', 'general'), o, { merge: true }); },
+  venta(v) {
+    const { runTransaction, doc, collection } = this.fs;
+    return runTransaction(this.db, async tx => {
+      const pr = doc(this.db, 'productos', v.productoId);
+      const s = await tx.get(pr);
+      if (!s.exists()) throw Error('El producto no existe');
+      const st = s.data().stock;
+      if (st < v.cantidad) throw Error('Stock insuficiente (quedan ' + st + ')');
+      tx.update(pr, { stock: st - v.cantidad });
+      tx.set(doc(collection(this.db, 'ventas')), v);
+    });
+  },
+  anular(id) {
+    const { runTransaction, doc } = this.fs;
+    return runTransaction(this.db, async tx => {
+      const vr = doc(this.db, 'ventas', id);
+      const vs = await tx.get(vr);
+      if (!vs.exists() || vs.data().anulada) return;
+      const v = vs.data();
+      const pr = doc(this.db, 'productos', v.productoId);
+      const ps = await tx.get(pr);
+      if (ps.exists()) tx.update(pr, { stock: ps.data().stock + v.cantidad });
+      tx.update(vr, { anulada: true, anuladaEn: Date.now() });
+    });
+  },
+  reabastecer(id, unidades, costo) {
+    const { runTransaction, doc } = this.fs;
+    return runTransaction(this.db, async tx => {
+      const pr = doc(this.db, 'productos', id);
+      const p = (await tx.get(pr)).data();
+      const cc = p.cantidadComprada + unidades, ct = r2(p.costoTotal + costo);
+      tx.update(pr, { cantidadComprada: cc, stock: p.stock + unidades, costoTotal: ct, costoUnitario: r2(ct / cc) });
+    });
+  },
+};
+
+/* ================= Estado ================= */
+let DB = null;
+let S = { productos: [], ventas: [], gastos: [], cambios: [], config: {} };
+let tab = 'dashboard';
+const filtros = { mes: '', prod: '', cat: '' };
+const inv = { cat: '', estado: '', q: '' };
+let periodo = 'todo';
+const charts = {};
+const cfgDef = () => ({ socio1: S.config.socio1 || 'Socio 1', socio2: S.config.socio2 || 'Socio 2', pct1: S.config.pct1 ?? 65 });
+const cats = () => (S.config.categorias && S.config.categorias.length) ? S.config.categorias : CATS_DEF;
+const prodDe = v => S.productos.find(p => p.id === v.productoId);
+const catDe = v => prodDe(v)?.categoria || v.categoria || 'Sin categoría';
+const codDe = v => prodDe(v)?.codigo || v.codigo || '';
+
+function estado(p) {
+  if (p.stock <= 0) return { t: 'Agotado', c: 'agot' };
+  if (p.stock <= Math.max(1, Math.ceil(p.cantidadComprada * 0.2))) return { t: 'Bajo', c: 'bajo' };
+  return { t: 'Disponible', c: 'disp' };
+}
+
+function genCodigo(catNombre, usados) {
+  const c = cats().find(x => x.nombre === catNombre);
+  const pre = (c?.prefijo || 'GEN').toUpperCase();
+  const set = usados || new Set(S.productos.map(p => p.codigo).filter(Boolean));
+  let n = 1; while (set.has(pre + '-' + String(n).padStart(3, '0'))) n++;
+  return pre + '-' + String(n).padStart(3, '0');
+}
+
+function onData(st) {
+  S = st;
+  S.productos.sort((a, b) => (a.codigo || 'zz').localeCompare(b.codigo || 'zz') || (a.creado || 0) - (b.creado || 0));
+  S.ventas.sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || (b.creado || 0) - (a.creado || 0));
+  S.gastos.sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+  S.cambios = (S.cambios || []).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  if (tab === 'vender' && $('#vProd')) { refrescarVentaInfo(); return; }
+  if ($('#modalRoot').innerHTML) return;
+  render();
+}
+
+/* ================= Registro de cambios ================= */
+const fCambio = { tipo: '', usuario: '', prod: '', desde: '', hasta: '' };
+function usuarioActual() {
+  return sesionActual() || 'Sin usuario';
+}
+const fmtVal = v => typeof v === 'number' ? (Number.isInteger(v) ? String(v) : fmt(v)) : String(v ?? '');
+const CAMPOS_Q = ['Total pagado', 'Costo unitario', 'Precio sugerido', 'Precio de venta', 'Monto'];
+const valTxt = (campo, v) => (CAMPOS_Q.includes(campo) && v !== '' && v != null) ? 'Q ' + fmt(v) : fmtVal(v);
+// detalle: [[campo, antes, después], ...]; solo guarda los campos que sí cambiaron
+async function registrarCambio(tipo, p, detalle, nota = '') {
+  const det = detalle.filter(([, a, d]) => fmtVal(a) !== fmtVal(d)).map(([campo, antes, despues]) => ({ campo, antes: antes ?? '', despues: despues ?? '' }));
+  if (!det.length && !nota) return;
+  try {
+    await DB.add('cambios', { ts: Date.now(), fecha: hoy(), usuario: usuarioActual(), tipo, productoId: p?.id || '', codigo: p?.codigo || '', producto: p?.nombre || '', detalle: det, nota });
+  } catch (e) { toast('El cambio se hizo, pero no se pudo guardar en el registro: ' + e.message, true); }
+}
+
+/* ================= Cálculos ================= */
+function enPeriodo(fecha) { return periodo === 'todo' || (fecha || '').startsWith(periodo); }
+function calc() {
+  const c = cfgDef(), p1 = c.pct1 / 100;
+  const P = S.productos;
+  const V = S.ventas.filter(v => !v.anulada && enPeriodo(v.fecha));
+  const G = S.gastos.filter(g => enPeriodo(g.fecha));
+  const invMerc = sum(P, p => p.costoTotal);
+  const gastos = sum(G, g => g.monto), gastosTot = sum(S.gastos, g => g.monto);
+  const invTotal = invMerc + gastosTot;
+  const enProceso = sum(P, p => p.stock * cu(p));
+  const ventas = sum(V, v => v.total);
+  const costoVendido = sum(V, v => v.costo);
+  const margen = ventas - costoVendido;
+  const ganancia = margen - gastos;
+  const sugVendido = sum(V, v => v.precioSugerido * v.cantidad);
+  const potencial = sum(P, p => p.stock * p.precioSugerido);
+  const ventasTodas = sum(S.ventas.filter(v => !v.anulada), v => v.total);
+  const dias = [...new Set(V.map(v => v.fecha))];
+  const uniStock = sum(P, p => p.stock), uniComp = sum(P, p => p.cantidadComprada), uniVend = sum(V, v => v.cantidad);
+  return { c, p1, V, G, invMerc, gastos, invTotal, enProceso, ventas, costoVendido, margen, ganancia, sugVendido,
+    difSug: ventas - sugVendido, potencial, proyectada: ganancia + potencial - enProceso, flujo: ventasTodas - invTotal,
+    uniStock, uniComp, uniVend, nVentas: V.length, ticket: V.length ? ventas / V.length : 0,
+    margenPct: ventas ? margen / ventas : 0, diasVenta: dias.length, promDia: dias.length ? ventas / dias.length : 0,
+    dispPct: uniComp ? uniStock / uniComp : 0, agotados: P.filter(p => p.stock <= 0).length, bajos: P.filter(p => estado(p).c === 'bajo').length,
+    s1: ganancia * p1, s2: ganancia * (1 - p1), recup: invTotal ? Math.min(1, ventasTodas / invTotal) : 0, ventasTodas };
+}
+
+function serieDiaria(V) {
+  if (!V.length && periodo === 'todo') return [];
+  let ini, fin;
+  if (periodo !== 'todo') {
+    ini = periodo + '-01';
+    const [y, m] = periodo.split('-').map(Number);
+    fin = periodo + '-' + String(new Date(y, m, 0).getDate()).padStart(2, '0');
+    if (hoy().startsWith(periodo)) fin = hoy();
+  } else {
+    const fs = V.map(v => v.fecha).sort(); ini = fs[0]; fin = fs[fs.length - 1] > hoy() ? fs[fs.length - 1] : hoy();
+  }
+  const out = []; let acum = 0;
+  for (let d = new Date(ini + 'T12:00'); d <= new Date(fin + 'T12:00'); d.setDate(d.getDate() + 1)) {
+    const f = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const dv = V.filter(v => v.fecha === f);
+    const vt = sum(dv, v => v.total), g = sum(dv, v => v.ganancia);
+    acum += vt;
+    out.push({ fecha: f, ventas: r2(vt), ganancia: r2(g), unidades: sum(dv, v => v.cantidad), transacciones: dv.length, acumulado: r2(acum) });
+  }
+  return out;
+}
+function porCategoria(V) {
+  const m = {};
+  cats().forEach(c => m[c.nombre] = { categoria: c.nombre, ventas: 0, ganancia: 0, unidades: 0, stock: 0, enProceso: 0 });
+  V.forEach(v => { const k = catDe(v); m[k] ??= { categoria: k, ventas: 0, ganancia: 0, unidades: 0, stock: 0, enProceso: 0 }; m[k].ventas += v.total; m[k].ganancia += v.ganancia; m[k].unidades += v.cantidad; });
+  S.productos.forEach(p => { const k = p.categoria || 'Sin categoría'; m[k] ??= { categoria: k, ventas: 0, ganancia: 0, unidades: 0, stock: 0, enProceso: 0 }; m[k].stock += p.stock; m[k].enProceso += p.stock * cu(p); });
+  return Object.values(m).filter(x => x.ventas || x.stock || x.unidades);
+}
+function porProducto(V) {
+  return S.productos.map(p => {
+    const pv = V.filter(v => v.productoId === p.id);
+    const vt = sum(pv, v => v.total), co = sum(pv, v => v.costo);
+    return { p, codigo: p.codigo || '', nombre: p.nombre, categoria: p.categoria, unidades: sum(pv, v => v.cantidad), ventas: vt, ganancia: vt - co,
+      comprado: p.cantidadComprada, vendidoTotal: p.cantidadComprada - p.stock, stock: p.stock, estado: estado(p).t, enProceso: p.stock * cu(p),
+      pctVendido: p.cantidadComprada ? (p.cantidadComprada - p.stock) / p.cantidadComprada : 0 };
+  });
+}
+
+/* ================= Render ================= */
+function render() {
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  Object.values(charts).forEach(ch => ch.destroy()); for (const k in charts) delete charts[k];
+  const R = { dashboard: rDashboard, vender: rVender, inventario: rInventario, ventas: rVentas, gastos: rGastos, cambios: rCambios, ajustes: rAjustes };
+  $('#app').innerHTML = R[tab]();
+  if (tab === 'vender') refrescarVentaInfo();
+  if (tab === 'dashboard' && S.productos.length) dibujarGraficas();
+}
+function kpi(l, v, s, extra = '') { return `<div class="card kpi ${extra}"><div class="l">${l}</div><div class="v">${v}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`; }
+function alertaSinCodigos() {
+  const n = S.productos.filter(p => !p.codigo).length;
+  return n ? `<div class="alert row between"><span><b>${n} producto(s) sin código o categoría.</b> Se pueden asignar automáticamente según el catálogo.</span><button class="btn sm" data-act="asignarCodigos">Asignar categorías y códigos</button></div>` : '';
+}
+function mesesDisponibles() {
+  return [...new Set([...S.ventas.map(v => (v.fecha || '').slice(0, 7)), ...S.gastos.map(g => (g.fecha || '').slice(0, 7)), hoy().slice(0, 7)])].filter(Boolean).sort().reverse();
+}
+
+function rDashboard() {
+  if (!S.productos.length) return `<div class="card center"><h2>Aún no hay productos</h2><p class="mut">Carga la mercadería de diciembre del PDF (con categorías y códigos) o agrega productos desde Inventario.</p><button class="btn" data-act="seed">Cargar mercadería de diciembre</button></div>`;
+  const k = calc(), c = k.c, w1 = Math.max(0, Math.min(100, c.pct1));
+  const pp = porProducto(k.V);
+  const top = [...pp].sort((a, b) => b.ventas - a.ventas);
+  return `
+  ${alertaSinCodigos()}
+  <div class="row between" style="margin-bottom:14px">
+    <div class="row"><h2 style="margin:0">Dashboard de ventas</h2>
+      <select id="dPeriodo" style="width:auto"><option value="todo">Todo el período</option>${mesesDisponibles().map(m => `<option value="${m}" ${periodo === m ? 'selected' : ''}>${nombreMes(m)}</option>`).join('')}</select></div>
+    <div class="row"><button class="btn xl" data-act="excel">⬇ Excel</button><button class="btn pdf" data-act="pdf">⬇ PDF</button></div>
+  </div>
+  <div class="grid">
+    ${kpi('Ventas cobradas', Q(k.ventas), `${k.nVentas} ventas · ${k.uniVend} unidades`)}
+    ${kpi('Ganancia real', `<span class="${cls(k.ganancia)}">${Q(k.ganancia)}</span>`, 'Ventas − costo vendido − gastos', 'main')}
+    ${kpi('Margen bruto', pct(k.margenPct), `${Q(k.margen)} sobre ventas`)}
+    ${kpi('Ticket promedio', Q(k.ticket), `Promedio diario ${Q(k.promDia)} (${k.diasVenta} días con venta)`)}
+    ${kpi('Inversión total', Q(k.invTotal), `Mercadería ${Q(k.invMerc)} + gastos`)}
+    ${kpi('Inversión en proceso', Q(k.enProceso), `${k.uniStock} unidades en stock a costo`)}
+    ${kpi('Disponibilidad', pct(k.dispPct), `${k.uniStock} de ${k.uniComp} unidades · ${k.agotados} agotados · ${k.bajos} bajos`)}
+    ${kpi('Diferencia vs. sugerido', `<span class="${cls(k.difSug)}">${Q(k.difSug)}</span>`, 'Precio real frente al sugerido')}
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <h3 class="ct">Avance de ventas diarias</h3>
+    <div class="chartbox"><canvas id="chDiario"></canvas></div>
+    ${k.V.length ? '' : '<p class="mut" style="font-size:13px;margin:8px 0 0">Aún no hay ventas en este período. La gráfica se llena al registrar ventas.</p>'}
+  </div>
+
+  <div class="g2" style="margin-top:12px">
+    <div class="card"><h3 class="ct">Ventas por categoría</h3><div class="chartbox sm"><canvas id="chCat"></canvas></div></div>
+    <div class="card"><h3 class="ct">Ventas y ganancia por producto</h3><div class="chartbox sm"><canvas id="chTop"></canvas></div></div>
+    <div class="card"><h3 class="ct">Disponibilidad de productos (unidades)</h3><div class="chartbox sm"><canvas id="chDisp"></canvas></div></div>
+    <div class="card"><h3 class="ct">División de ganancias</h3>
+      <div class="grid" style="grid-template-columns:1fr 1fr">
+        ${kpi(`${esc(c.socio1)} (${c.pct1}%)`, `<span class="${cls(k.s1)}">${Q(k.s1)}</span>`, '', 's1')}
+        ${kpi(`${esc(c.socio2)} (${100 - c.pct1}%)`, `<span class="${cls(k.s2)}">${Q(k.s2)}</span>`, '', 's2')}
+      </div>
+      <div class="split" style="margin-top:12px"><div style="width:${w1}%;background:var(--s1)">${c.pct1}%</div><div style="width:${100 - w1}%;background:var(--s2)">${100 - c.pct1}%</div></div>
+      ${k.ganancia < 0 ? `<p class="warn" style="margin:10px 0 0;font-size:13px">Aún no se recupera la inversión: la cifra negativa es lo que falta cubrir, repartido en la misma proporción.</p>` : ''}
+      <h3 class="ct" style="margin-top:18px">Recuperación de la inversión</h3>
+      <div class="row between" style="margin-bottom:6px;font-size:14px"><span>${Q(k.ventasTodas)} de ${Q(k.invTotal)}</span><b>${Math.round(k.recup * 100)}%</b></div>
+      <div class="bar"><div style="width:${k.recup * 100}%"></div></div>
+      <p class="mut" style="font-size:13px;margin:8px 0 0">Ganancia proyectada si se vende el stock al precio sugerido: <b>${Q(k.proyectada)}</b></p>
+    </div>
+  </div>
+
+  <h2>Análisis por producto</h2>
+  <div class="card tw"><table>
+    <thead><tr><th>Código</th><th>Producto</th><th>Categoría</th><th class="n">Vendidas</th><th class="n">Ventas</th><th class="n">Ganancia</th><th class="n">% vendido</th><th class="n">Stock</th><th>Estado</th><th class="n">En proceso</th></tr></thead>
+    <tbody>${top.map(x => `<tr><td><span class="code">${esc(x.codigo || '—')}</span></td><td>${esc(x.nombre)}</td><td>${esc(x.categoria)}</td><td class="n">${x.unidades}</td><td class="n">${Q(x.ventas)}</td><td class="n ${cls(x.ganancia)}">${Q(x.ganancia)}</td>
+      <td class="n"><div class="row" style="justify-content:flex-end;flex-wrap:nowrap"><div class="mini"><div style="width:${x.pctVendido * 100}%"></div></div>${Math.round(x.pctVendido * 100)}%</div></td>
+      <td class="n">${x.stock}</td><td><span class="pill ${estado(x.p).c}">${x.estado}</span></td><td class="n">${Q(x.enProceso)}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td colspan="3">Total</td><td class="n">${k.uniVend}</td><td class="n">${Q(k.ventas)}</td><td class="n">${Q(k.margen)}</td><td></td><td class="n">${k.uniStock}</td><td></td><td class="n">${Q(k.enProceso)}</td></tr></tfoot>
+  </table></div>`;
+}
+
+const PALETA = ['#2f5bea', '#d9822b', '#12865a', '#9b4dca', '#c23b3b', '#1a9bb0', '#b7791f', '#5b6475', '#e05a9c', '#6c8f1d'];
+function dibujarGraficas() {
+  if (!window.Chart) { document.querySelectorAll('.chartbox').forEach(b => b.innerHTML = '<p class="mut">No se pudo cargar la librería de gráficas (revisa la conexión a internet).</p>'); return; }
+  Chart.defaults.font.family = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+  Chart.defaults.color = '#6b7385';
+  Chart.defaults.animation = false;
+  Chart.defaults.devicePixelRatio = Math.max(2, window.devicePixelRatio || 1);
+  const k = calc();
+  const qTick = { callback: v => 'Q ' + Number(v).toLocaleString('es-GT') };
+  const qTip = { callbacks: { label: c => `${c.dataset.label || c.label}: ${Q(c.raw)}` } };
+  const serie = serieDiaria(k.V);
+  charts.d = new Chart($('#chDiario'), {
+    data: { labels: serie.map(s => fechaCorta(s.fecha)), datasets: [
+      { type: 'bar', label: 'Ventas del día', data: serie.map(s => s.ventas), backgroundColor: '#2f5bea', borderRadius: 4, yAxisID: 'y', order: 2 },
+      { type: 'bar', label: 'Ganancia del día', data: serie.map(s => s.ganancia), backgroundColor: '#12865a', borderRadius: 4, yAxisID: 'y', order: 3 },
+      { type: 'line', label: 'Ventas acumuladas', data: serie.map(s => s.acumulado), borderColor: '#d9822b', backgroundColor: '#d9822b', tension: .25, pointRadius: 2.5, yAxisID: 'y2', order: 1 },
+    ] },
+    options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { tooltip: qTip, legend: { position: 'bottom' } },
+      scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: qTick, title: { display: true, text: 'Diario' } },
+        y2: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, ticks: qTick, title: { display: true, text: 'Acumulado' } } } },
+  });
+  const pc = porCategoria(k.V).filter(x => x.ventas > 0);
+  charts.c = new Chart($('#chCat'), {
+    type: 'doughnut',
+    data: { labels: pc.length ? pc.map(x => x.categoria) : ['Sin ventas'], datasets: [{ data: pc.length ? pc.map(x => r2(x.ventas)) : [1], backgroundColor: pc.length ? PALETA : ['#e3e6ec'], borderWidth: 2 }] },
+    options: { maintainAspectRatio: false, cutout: '58%', plugins: { legend: { position: 'right' }, tooltip: pc.length ? { callbacks: { label: c => `${c.label}: ${Q(c.raw)} (${pct(c.raw / k.ventas)})` } } : { enabled: false } } },
+  });
+  const pp = porProducto(k.V).sort((a, b) => b.ventas - a.ventas);
+  charts.t = new Chart($('#chTop'), {
+    type: 'bar',
+    data: { labels: pp.map(x => x.nombre), datasets: [
+      { label: 'Ventas', data: pp.map(x => r2(x.ventas)), backgroundColor: '#2f5bea', borderRadius: 4 },
+      { label: 'Ganancia', data: pp.map(x => r2(x.ganancia)), backgroundColor: '#12865a', borderRadius: 4 }] },
+    options: { indexAxis: 'y', maintainAspectRatio: false, plugins: { legend: { position: 'bottom' }, tooltip: qTip }, scales: { x: { beginAtZero: true, ticks: qTick }, y: { grid: { display: false } } } },
+  });
+  const pd = porProducto(S.ventas.filter(v => !v.anulada));
+  charts.p = new Chart($('#chDisp'), {
+    type: 'bar',
+    data: { labels: pd.map(x => (x.codigo ? x.codigo + ' ' : '') + x.nombre), datasets: [
+      { label: 'Disponible', data: pd.map(x => x.stock), backgroundColor: pd.map(x => ({ Agotado: '#c23b3b', Bajo: '#e0a030', Disponible: '#12865a' })[x.estado]), borderRadius: 3 },
+      { label: 'Vendido', data: pd.map(x => x.vendidoTotal), backgroundColor: '#cfd6e4', borderRadius: 3 }] },
+    options: { indexAxis: 'y', maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } }, scales: { x: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }, y: { stacked: true, grid: { display: false } } } },
+  });
+}
+
+/* ---------- Registrar venta ---------- */
+function rVender() {
+  const disp = S.productos.filter(p => p.stock > 0);
+  if (!disp.length) return `<div class="card center"><h2>No hay productos con existencia</h2><p class="mut">Agrega o reabastece productos en Inventario.</p></div>`;
+  return `
+  <h2>Registrar venta</h2>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr));align-items:start">
+    <div class="card">
+      <div class="f" style="grid-template-columns:1fr">
+        <div><label>Producto</label><select id="vProd">${disp.map(p => `<option value="${p.id}">${p.codigo ? esc(p.codigo) + ' · ' : ''}${esc(p.nombre)} (quedan ${p.stock})</option>`).join('')}</select>
+          <small class="help" id="vInfo"></small></div>
+        <div class="f">
+          <div><label>Cantidad</label><input id="vCant" type="number" min="1" step="1" value="1"></div>
+          <div><label>Precio sugerido (unidad)</label><input id="vSug" disabled></div>
+        </div>
+        <div><label><b style="color:var(--pri)">Precio de venta real (por unidad)</b></label><input id="vReal" class="precio-real" type="number" min="0" step="0.01">
+          <small class="help">Lo que realmente cobraste. Se llena con el sugerido; cámbialo si diste otro precio.</small></div>
+        <div class="f">
+          <div><label>Fecha</label><input id="vFecha" type="date" value="${hoy()}"></div>
+          <div><label>Cliente (opcional)</label><input id="vCli"></div>
+        </div>
+        <div><label>Nota (opcional)</label><input id="vNota"></div>
+        <button class="btn ok" data-act="guardarVenta" style="padding:13px">Guardar venta</button>
+      </div>
+    </div>
+    <div class="card"><h2 style="margin-top:0">Resumen de la venta</h2><div id="vRes"></div></div>
+  </div>`;
+}
+let ultimoProdVenta = null;
+function refrescarVentaInfo() {
+  const sel = $('#vProd'); if (!sel) return;
+  const p = S.productos.find(x => x.id === sel.value); if (!p) return;
+  if (ultimoProdVenta !== p.id) { $('#vSug').value = Q(p.precioSugerido); $('#vReal').value = p.precioSugerido; ultimoProdVenta = p.id; }
+  $('#vInfo').textContent = `${p.categoria || ''} · Existencia: ${p.stock} · Costo unitario: ${Q(cu(p))}`;
+  $('#vCant').max = p.stock;
+  const cant = Math.max(0, parseInt($('#vCant').value) || 0), real = Number($('#vReal').value) || 0;
+  const total = real * cant, costo = cu(p) * cant, gan = total - costo, dif = (real - p.precioSugerido) * cant, c = cfgDef();
+  $('#vRes').innerHTML = `<div class="resumen-venta">
+    <span>Total a cobrar</span><span class="t">${Q(total)}</span>
+    <span class="mut">Costo de la mercadería</span><span>${Q(costo)}</span>
+    <span>Ganancia de esta venta</span><b class="${cls(gan)}">${Q(gan)}</b>
+    <span class="mut">Diferencia vs. sugerido</span><span class="${cls(dif)}">${Q(dif)}</span>
+    <span style="color:var(--s1)">${esc(c.socio1)} (${c.pct1}%)</span><b>${Q(gan * c.pct1 / 100)}</b>
+    <span style="color:var(--s2)">${esc(c.socio2)} (${100 - c.pct1}%)</span><b>${Q(gan * (100 - c.pct1) / 100)}</b>
+  </div>${cant > p.stock ? `<p class="neg">Solo quedan ${p.stock} unidades.</p>` : ''}${real < cu(p) && cant ? `<p class="warn">Ojo: el precio real está por debajo del costo.</p>` : ''}`;
+}
+async function guardarVenta(btn) {
+  const p = S.productos.find(x => x.id === $('#vProd').value);
+  const cantidad = parseInt($('#vCant').value), real = Number($('#vReal').value);
+  if (!p) return toast('Selecciona un producto', true);
+  if (!(cantidad > 0)) return toast('La cantidad debe ser mayor a 0', true);
+  if ($('#vReal').value === '' || !(real >= 0)) return toast('Escribe el precio de venta real', true);
+  if (cantidad > p.stock) return toast('Stock insuficiente (quedan ' + p.stock + ')', true);
+  const c = cfgDef(), total = r2(real * cantidad), costo = r2(cu(p) * cantidad), gan = r2(total - costo);
+  const v = { productoId: p.id, codigo: p.codigo || '', producto: p.nombre, categoria: p.categoria || '', cantidad, precioSugerido: p.precioSugerido, precioReal: r2(real),
+    costoUnitario: r2(cu(p)), total, costo, ganancia: gan, pct1: c.pct1, socio1: r2(gan * c.pct1 / 100), socio2: r2(gan * (100 - c.pct1) / 100),
+    fecha: $('#vFecha').value || hoy(), cliente: $('#vCli').value.trim(), nota: $('#vNota').value.trim(), creado: Date.now(), anulada: false };
+  btn.disabled = true;
+  try {
+    await DB.venta(v);
+    await registrarCambio('Venta', p, [['Stock', p.stock, p.stock - cantidad], ['Precio de venta', p.precioSugerido, v.precioReal]],
+      `${cantidad} unidad(es) por Q ${fmt(total)}${v.precioReal !== p.precioSugerido ? ' (precio distinto al sugerido)' : ''}${v.cliente ? ' · Cliente: ' + v.cliente : ''}`);
+    toast(`Venta guardada: ${cantidad} × ${p.nombre} = ${Q(total)}`); ultimoProdVenta = null; render();
+  }
+  catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
+}
+
+/* ---------- Inventario y disponibilidad ---------- */
+const optsCat = sel => cats().map(c => `<option value="${esc(c.nombre)}" ${sel === c.nombre ? 'selected' : ''}>${esc(c.nombre)} (${esc(c.prefijo)})</option>`).join('');
+function rInventario() {
+  let P = S.productos;
+  if (inv.cat) P = P.filter(p => p.categoria === inv.cat);
+  if (inv.estado) P = P.filter(p => estado(p).c === inv.estado);
+  if (inv.q) P = P.filter(p => norm(p.nombre + ' ' + p.codigo).includes(norm(inv.q)));
+  const k = calc(), primera = cats()[0]?.nombre;
+  const filas = P.map(p => {
+    const e = estado(p), vend = p.cantidadComprada - p.stock, pv = p.cantidadComprada ? vend / p.cantidadComprada : 0;
+    return `<tr><td><span class="code">${esc(p.codigo || '—')}</span></td><td><b>${esc(p.nombre)}</b><br><span class="mut" style="font-size:12px">${esc(p.lote || '')}</span></td><td>${esc(p.categoria || '')}</td>
+      <td class="n">${p.cantidadComprada}</td><td class="n">${vend}</td><td class="n"><b>${p.stock}</b></td><td><span class="pill ${e.c}">${e.t}</span></td>
+      <td class="n"><div class="row" style="justify-content:flex-end;flex-wrap:nowrap"><div class="mini"><div style="width:${pv * 100}%"></div></div>${Math.round(pv * 100)}%</div></td>
+      <td class="n">${Q(cu(p))}</td><td class="n">${Q(p.precioSugerido)}</td><td class="n">${Q(p.stock * cu(p))}</td>
+      <td><div class="row" style="flex-wrap:nowrap"><button class="btn sec sm" data-act="editProd" data-id="${p.id}">Editar</button><button class="btn sec sm" data-act="reab" data-id="${p.id}">+ Unid.</button><button class="btn sec sm" data-act="delProd" data-id="${p.id}" title="Eliminar">✕</button></div></td></tr>`;
+  }).join('');
+  return `
+  ${alertaSinCodigos()}
+  <div class="grid">
+    ${kpi('Unidades disponibles', k.uniStock, `de ${k.uniComp} compradas (${pct(k.dispPct)})`)}
+    ${kpi('Productos disponibles', S.productos.filter(p => estado(p).c === 'disp').length, `de ${S.productos.length} productos`)}
+    ${kpi('Stock bajo', `<span class="warn">${k.bajos}</span>`, '20% o menos de lo comprado')}
+    ${kpi('Agotados', `<span class="neg">${k.agotados}</span>`, 'Sin existencia')}
+  </div>
+  <h2>Agregar producto</h2>
+  <div class="card"><div class="f">
+    <div><label>Categoría</label><select id="pCat">${optsCat(primera)}</select></div>
+    <div><label>Código (automático, editable)</label><input id="pCod" value="${esc(genCodigo(primera))}"></div>
+    <div><label>Nombre</label><input id="pNom"></div>
+    <div><label>Cantidad comprada</label><input id="pCant" type="number" min="1" step="1"></div>
+    <div><label>Total pagado (Q)</label><input id="pCosto" type="number" min="0" step="0.01"></div>
+    <div><label>Precio sugerido por unidad (Q)</label><input id="pSug" type="number" min="0" step="0.01"></div>
+    <div><label>Lote</label><input id="pLote" value="${esc(MESES[new Date().getMonth()] + ' ' + new Date().getFullYear())}"></div>
+    <div><button class="btn" data-act="addProd">Agregar</button></div>
+  </div></div>
+  <h2>Disponibilidad de productos</h2>
+  ${S.productos.length ? '' : `<div class="card"><p class="mut">Sin productos.</p><button class="btn" data-act="seed">Cargar mercadería de diciembre</button></div>`}
+  <div class="card ${S.productos.length ? '' : 'hide'}">
+    <div class="f" style="margin-bottom:12px">
+      <div><label>Buscar (nombre o código)</label><input id="iQ" value="${esc(inv.q)}"></div>
+      <div><label>Categoría</label><select id="iCat"><option value="">Todas</option>${cats().map(c => `<option ${inv.cat === c.nombre ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></div>
+      <div><label>Estado</label><select id="iEst"><option value="">Todos</option><option value="disp" ${inv.estado === 'disp' ? 'selected' : ''}>Disponible</option><option value="bajo" ${inv.estado === 'bajo' ? 'selected' : ''}>Bajo</option><option value="agot" ${inv.estado === 'agot' ? 'selected' : ''}>Agotado</option></select></div>
+    </div>
+    <div class="tw"><table>
+      <thead><tr><th>Código</th><th>Producto</th><th>Categoría</th><th class="n">Comprado</th><th class="n">Vendido</th><th class="n">Stock</th><th>Estado</th><th class="n">% vendido</th><th class="n">Costo u.</th><th class="n">Sugerido u.</th><th class="n">En proceso</th><th></th></tr></thead>
+      <tbody>${filas || '<tr><td colspan="12" class="mut">Ningún producto coincide con el filtro.</td></tr>'}</tbody>
+      <tfoot><tr><td colspan="3">Total mostrado</td><td class="n">${sum(P, p => p.cantidadComprada)}</td><td class="n">${sum(P, p => p.cantidadComprada - p.stock)}</td><td class="n">${sum(P, p => p.stock)}</td><td colspan="4"></td><td class="n">${Q(sum(P, p => p.stock * cu(p)))}</td><td></td></tr></tfoot>
+    </table></div>
+  </div>`;
+}
+
+/* ---------- Historial ---------- */
+function ventasFiltradas() {
+  let V = S.ventas;
+  if (filtros.mes) V = V.filter(v => (v.fecha || '').startsWith(filtros.mes));
+  if (filtros.prod) V = V.filter(v => v.productoId === filtros.prod);
+  if (filtros.cat) V = V.filter(v => catDe(v) === filtros.cat);
+  return V;
+}
+function rVentas() {
+  const V = ventasFiltradas(), act = V.filter(v => !v.anulada), c = cfgDef();
+  const filas = V.map(v => `<tr class="${v.anulada ? 'anulada' : ''}"><td>${esc(v.fecha)}</td><td><span class="code">${esc(codDe(v) || '—')}</span></td><td>${esc(v.producto)}</td><td>${esc(catDe(v))}</td><td class="n">${v.cantidad}</td>
+    <td class="n">${Q(v.precioSugerido)}</td><td class="n"><b>${Q(v.precioReal)}</b></td><td class="n">${Q(v.total)}</td><td class="n">${Q(v.costo)}</td>
+    <td class="n ${cls(v.ganancia)}">${Q(v.ganancia)}</td><td class="n">${Q(v.socio1)}</td><td class="n">${Q(v.socio2)}</td>
+    <td>${esc(v.cliente)}${v.nota ? `<br><span class="mut" style="font-size:12px">${esc(v.nota)}</span>` : ''}</td>
+    <td>${v.anulada ? '<span class="pill">Anulada</span>' : `<button class="btn sec sm" data-act="anular" data-id="${v.id}">Anular</button>`}</td></tr>`).join('');
+  return `
+  <h2>Historial de ventas</h2>
+  <div class="card"><div class="f">
+    <div><label>Mes</label><input id="fMes" type="month" value="${filtros.mes}"></div>
+    <div><label>Categoría</label><select id="fCat"><option value="">Todas</option>${cats().map(x => `<option ${filtros.cat === x.nombre ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></div>
+    <div><label>Producto</label><select id="fProd"><option value="">Todos</option>${S.productos.map(p => `<option value="${p.id}" ${filtros.prod === p.id ? 'selected' : ''}>${esc((p.codigo ? p.codigo + ' · ' : '') + p.nombre)}</option>`).join('')}</select></div>
+    <div class="row"><button class="btn sec" data-act="limpiarF">Limpiar</button><button class="btn sec" data-act="csv">CSV</button></div>
+  </div></div>
+  <div class="card tw" style="margin-top:12px">${V.length ? `<table>
+    <thead><tr><th>Fecha</th><th>Código</th><th>Producto</th><th>Categoría</th><th class="n">Cant.</th><th class="n">Sugerido</th><th class="n">Precio real</th><th class="n">Total</th><th class="n">Costo</th><th class="n">Ganancia</th><th class="n">${esc(c.socio1)}</th><th class="n">${esc(c.socio2)}</th><th>Cliente / nota</th><th></th></tr></thead>
+    <tbody>${filas}</tbody>
+    <tfoot><tr><td colspan="4">Total (sin anuladas)</td><td class="n">${sum(act, v => v.cantidad)}</td><td></td><td></td><td class="n">${Q(sum(act, v => v.total))}</td><td class="n">${Q(sum(act, v => v.costo))}</td><td class="n">${Q(sum(act, v => v.ganancia))}</td><td class="n">${Q(sum(act, v => v.socio1))}</td><td class="n">${Q(sum(act, v => v.socio2))}</td><td colspan="2"></td></tr></tfoot>
+  </table><p class="mut" style="font-size:12px">La ganancia por venta no descuenta gastos generales; el Dashboard sí los descuenta.</p>` : '<p class="mut">No hay ventas registradas.</p>'}</div>`;
+}
+
+/* ---------- Gastos ---------- */
+function rGastos() {
+  return `
+  <h2>Registrar gasto</h2>
+  <div class="card"><p class="mut" style="margin-top:0;font-size:13px">Envíos, bolsas, transporte, publicidad y cualquier costo que no sea mercadería. Se suman a la inversión y se restan de la ganancia.</p>
+  <div class="f">
+    <div><label>Descripción</label><input id="gDesc"></div>
+    <div><label>Monto (Q)</label><input id="gMonto" type="number" min="0" step="0.01"></div>
+    <div><label>Fecha</label><input id="gFecha" type="date" value="${hoy()}"></div>
+    <div><button class="btn" data-act="addGasto">Agregar</button></div>
+  </div></div>
+  <div class="card tw" style="margin-top:12px">${S.gastos.length ? `<table><thead><tr><th>Fecha</th><th>Descripción</th><th class="n">Monto</th><th></th></tr></thead>
+  <tbody>${S.gastos.map(g => `<tr><td>${esc(g.fecha)}</td><td>${esc(g.descripcion)}</td><td class="n">${Q(g.monto)}</td><td><button class="btn sec sm" data-act="delGasto" data-id="${g.id}">✕</button></td></tr>`).join('')}</tbody>
+  <tfoot><tr><td colspan="2">Total</td><td class="n">${Q(sum(S.gastos, g => g.monto))}</td><td></td></tr></tfoot></table>` : '<p class="mut">Sin gastos registrados.</p>'}</div>`;
+}
+
+/* ---------- Cambios en el sistema ---------- */
+const TIPOS_CAMBIO = ['Carga inicial', 'Producto nuevo', 'Edición de producto', 'Reabastecimiento', 'Producto eliminado', 'Venta', 'Venta anulada', 'Gasto agregado', 'Gasto eliminado', 'Socios', 'Ajuste manual'];
+function cambiosFiltrados() {
+  return S.cambios.filter(c => (!fCambio.tipo || c.tipo === fCambio.tipo) && (!fCambio.usuario || c.usuario === fCambio.usuario) && (!fCambio.prod || c.productoId === fCambio.prod)
+    && (!fCambio.desde || c.fecha >= fCambio.desde) && (!fCambio.hasta || c.fecha <= fCambio.hasta));
+}
+const fechaHora = ts => new Date(ts).toLocaleString('es-GT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const detalleTxt = c => (c.detalle || []).map(d => `${d.campo}: ${valTxt(d.campo, d.antes) || 'vacío'} → ${valTxt(d.campo, d.despues) || 'vacío'}`).join('; ');
+function rCambios() {
+  const C = cambiosFiltrados();
+  const usuarios = [...new Set(S.cambios.map(c => c.usuario))];
+  const filas = C.map(c => `<tr><td style="white-space:nowrap">${fechaHora(c.ts)}</td><td>${esc(c.usuario)}</td><td><span class="pill">${esc(c.tipo)}</span></td>
+    <td>${c.codigo ? `<span class="code">${esc(c.codigo)}</span> ` : ''}${esc(c.producto)}</td>
+    <td>${(c.detalle || []).map(d => `<div style="white-space:nowrap"><span class="mut">${esc(d.campo)}:</span> ${esc(valTxt(d.campo, d.antes)) || '<span class="mut">vacío</span>'} → <b>${esc(valTxt(d.campo, d.despues)) || '<span class="mut">vacío</span>'}</b></div>`).join('')}</td>
+    <td>${esc(c.nota)}</td></tr>`).join('');
+  return `
+  <h2>Cambios en el sistema</h2>
+  <p class="mut" style="margin-top:-4px;font-size:13px">Cada cambio de precios, cantidades, stock, ventas y gastos queda guardado con fecha, hora, usuario y el valor anterior y nuevo. Este registro no se puede editar ni borrar desde el sistema.</p>
+  <div class="card"><h3 class="ct">Registrar un cambio manual</h3>
+    <div class="f">
+      <div><label>Producto (opcional)</label><select id="cmProd"><option value="">Ninguno / general</option>${S.productos.map(p => `<option value="${p.id}">${esc((p.codigo ? p.codigo + ' · ' : '') + p.nombre)}</option>`).join('')}</select></div>
+      <div style="grid-column:span 2"><label>Descripción del cambio</label><input id="cmNota" placeholder="Ej. Se acordó bajar el precio de vestidos a Q140 por temporada"></div>
+      <div><button class="btn" data-act="addCambio">Registrar</button></div>
+    </div></div>
+  <div class="card" style="margin-top:12px"><div class="f">
+    <div><label>Tipo</label><select id="fcTipo"><option value="">Todos</option>${TIPOS_CAMBIO.map(t => `<option ${fCambio.tipo === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+    <div><label>Usuario</label><select id="fcUsu"><option value="">Todos</option>${usuarios.map(u => `<option ${fCambio.usuario === u ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></div>
+    <div><label>Producto</label><select id="fcProd"><option value="">Todos</option>${S.productos.map(p => `<option value="${p.id}" ${fCambio.prod === p.id ? 'selected' : ''}>${esc((p.codigo ? p.codigo + ' · ' : '') + p.nombre)}</option>`).join('')}</select></div>
+    <div><label>Desde</label><input id="fcDesde" type="date" value="${fCambio.desde}"></div>
+    <div><label>Hasta</label><input id="fcHasta" type="date" value="${fCambio.hasta}"></div>
+    <div class="row"><button class="btn sec" data-act="limpiarFC">Limpiar</button><button class="btn xl" data-act="excelCambios">⬇ Excel</button></div>
+  </div></div>
+  <div class="card tw" style="margin-top:12px">${C.length ? `<p class="mut" style="margin:0 0 8px;font-size:13px">${C.length} cambio(s)</p><table>
+    <thead><tr><th>Fecha y hora</th><th>Usuario</th><th>Tipo</th><th>Producto</th><th>Detalle (antes → después)</th><th>Nota</th></tr></thead><tbody>${filas}</tbody></table>`
+    : '<p class="mut">No hay cambios registrados con estos filtros.</p>'}</div>`;
+}
+
+/* ---------- Ajustes ---------- */
+function rAjustes() {
+  const c = cfgDef();
+  return `
+  <h2>Socios</h2>
+  <div class="card"><div class="f">
+    <div><label>Nombre socio 1</label><input id="aS1" value="${esc(c.socio1)}"></div>
+    <div><label>Porcentaje socio 1 (%)</label><input id="aP1" type="number" min="0" max="100" step="1" value="${c.pct1}"></div>
+    <div><label>Nombre socio 2</label><input id="aS2" value="${esc(c.socio2)}"></div>
+    <div><label>Porcentaje socio 2 (%)</label><input id="aP2" disabled value="${100 - c.pct1}"></div>
+    <div><button class="btn" data-act="guardarCfg">Guardar</button></div>
+  </div><small class="help">Las ventas ya guardadas conservan el porcentaje con que se registraron; el Dashboard usa siempre el porcentaje actual.</small></div>
+  <h2>Categorías y prefijos de código</h2>
+  <div class="card">
+    <div class="tw"><table><thead><tr><th>Categoría</th><th>Prefijo</th><th class="n">Productos</th><th></th></tr></thead><tbody>
+    ${cats().map((x, i) => `<tr><td>${esc(x.nombre)}</td><td><span class="code">${esc(x.prefijo)}-001</span></td><td class="n">${S.productos.filter(p => p.categoria === x.nombre).length}</td><td><button class="btn sec sm" data-act="delCat" data-id="${i}">✕</button></td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="f" style="margin-top:12px">
+      <div><label>Nueva categoría</label><input id="cNom" placeholder="Ej. Blusas"></div>
+      <div><label>Prefijo (2 a 4 letras)</label><input id="cPre" maxlength="4" placeholder="BL"></div>
+      <div><button class="btn" data-act="addCat">Agregar categoría</button></div>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="btn sec" data-act="asignarCodigos">Asignar códigos a productos sin código</button></div>
+  </div>
+  <h2>Datos</h2>
+  <div class="card"><p style="margin-top:0">Conexión actual: <b>${DB.nombre}</b></p>
+  <div class="row"><button class="btn sec" data-act="backup">Descargar respaldo (JSON)</button><button class="btn sec" data-act="cambiarCfg">Cambiar conexión</button></div></div>`;
+}
+
+/* ================= Exportaciones ================= */
+function datosResumen() {
+  const k = calc(), c = k.c;
+  const per = periodo === 'todo' ? 'Todo el período' : nombreMes(periodo);
+  const resumen = [
+    ['Período', per], ['Ventas cobradas', r2(k.ventas)], ['Número de ventas', k.nVentas], ['Unidades vendidas', k.uniVend],
+    ['Costo de lo vendido', r2(k.costoVendido)], ['Margen bruto', r2(k.margen)], ['Margen bruto %', r2(k.margenPct * 100) + '%'],
+    ['Gastos del período', r2(k.gastos)], ['Ganancia real', r2(k.ganancia)],
+    [`${c.socio1} (${c.pct1}%)`, r2(k.s1)], [`${c.socio2} (${100 - c.pct1}%)`, r2(k.s2)],
+    ['Ticket promedio', r2(k.ticket)], ['Promedio por día con venta', r2(k.promDia)], ['Días con venta', k.diasVenta],
+    ['Diferencia vs. precio sugerido', r2(k.difSug)],
+    ['Inversión total (mercadería + gastos)', r2(k.invTotal)], ['Inversión en proceso (stock a costo)', r2(k.enProceso)],
+    ['Unidades disponibles', `${k.uniStock} de ${k.uniComp}`], ['Productos agotados', k.agotados], ['Productos con stock bajo', k.bajos],
+    ['Recuperación de la inversión', Math.round(k.recup * 100) + '%'], ['Ganancia proyectada (stock al precio sugerido)', r2(k.proyectada)],
+  ];
+  return { k, c, per, resumen, diaria: serieDiaria(k.V), cat: porCategoria(k.V), prod: porProducto(k.V) };
+}
+function nombreArchivo(ext) { return `Resumen_ventas_${periodo === 'todo' ? 'general' : periodo}_${hoy()}.${ext}`; }
+
+function exportarExcel() {
+  if (!window.XLSX) return toast('No se pudo cargar la librería de Excel (revisa la conexión)', true);
+  const D = datosResumen(), wb = XLSX.utils.book_new(), QF = '"Q" #,##0.00';
+  const hoja = (rows, cols, monedaCols = []) => {
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws['!cols'] = cols.map(w => ({ wch: w }));
+    const rng = XLSX.utils.decode_range(ws['!ref']);
+    for (let R = 1; R <= rng.e.r; R++) monedaCols.forEach(C => { const cell = ws[XLSX.utils.encode_cell({ r: R, c: C })]; if (cell && cell.t === 'n') cell.z = QF; });
+    return ws;
+  };
+  const res = [['Resumen de inventario y ventas', ''], ['Generado', new Date().toLocaleString('es-GT')], ['', ''], ['Indicador', 'Valor'], ...D.resumen];
+  const wsR = hoja(res, [46, 22]);
+  for (let R = 4; R < res.length; R++) { const cell = wsR[XLSX.utils.encode_cell({ r: R, c: 1 })]; if (cell && cell.t === 'n' && !/N[uú]mero|Unidades|D[ií]as|agotados|bajo/i.test(res[R][0])) cell.z = QF; }
+  XLSX.utils.book_append_sheet(wb, wsR, 'Resumen');
+  XLSX.utils.book_append_sheet(wb, hoja([['Fecha', 'Ventas', 'Ganancia', 'Unidades', 'Transacciones', 'Ventas acumuladas'],
+    ...D.diaria.map(d => [d.fecha, d.ventas, d.ganancia, d.unidades, d.transacciones, d.acumulado])], [12, 14, 14, 10, 14, 18], [1, 2, 5]), 'Ventas diarias');
+  XLSX.utils.book_append_sheet(wb, hoja([['Código', 'Producto', 'Categoría', 'Lote', 'Comprado', 'Vendido', 'Disponible', 'Estado', '% vendido', 'Costo unitario', 'Precio sugerido', 'Inversión', 'En proceso', 'Ventas período', 'Ganancia período'],
+    ...D.prod.map(x => [x.codigo, x.nombre, x.categoria, x.p.lote || '', x.comprado, x.vendidoTotal, x.stock, x.estado, r2(x.pctVendido * 100) + '%', r2(cu(x.p)), x.p.precioSugerido, x.p.costoTotal, r2(x.enProceso), r2(x.ventas), r2(x.ganancia)])],
+    [10, 22, 16, 16, 10, 9, 11, 11, 10, 14, 14, 12, 12, 14, 15], [9, 10, 11, 12, 13, 14]), 'Disponibilidad');
+  XLSX.utils.book_append_sheet(wb, hoja([['Categoría', 'Unidades vendidas', 'Ventas', 'Ganancia bruta', 'Stock', 'En proceso'],
+    ...D.cat.map(x => [x.categoria, x.unidades, r2(x.ventas), r2(x.ganancia), x.stock, r2(x.enProceso)])], [20, 16, 14, 14, 8, 14], [2, 3, 5]), 'Por categoría');
+  XLSX.utils.book_append_sheet(wb, hoja([['Fecha', 'Código', 'Producto', 'Categoría', 'Cantidad', 'Precio sugerido', 'Precio real', 'Total', 'Costo', 'Ganancia', D.c.socio1, D.c.socio2, 'Cliente', 'Nota', 'Estado'],
+    ...S.ventas.filter(v => enPeriodo(v.fecha)).map(v => [v.fecha, codDe(v), v.producto, catDe(v), v.cantidad, v.precioSugerido, v.precioReal, v.total, v.costo, v.ganancia, v.socio1, v.socio2, v.cliente, v.nota, v.anulada ? 'Anulada' : 'Activa'])],
+    [11, 9, 22, 16, 9, 14, 12, 12, 12, 12, 12, 12, 16, 20, 9], [5, 6, 7, 8, 9, 10, 11]), 'Detalle ventas');
+  XLSX.utils.book_append_sheet(wb, hoja([['Fecha', 'Descripción', 'Monto'], ...D.k.G.map(g => [g.fecha, g.descripcion, g.monto])], [12, 34, 14], [2]), 'Gastos');
+  XLSX.utils.book_append_sheet(wb, hojaCambios(S.cambios), 'Cambios');
+  XLSX.writeFile(wb, nombreArchivo('xlsx'));
+  toast('Excel descargado');
+}
+
+function hojaCambios(C) {
+  const ws = XLSX.utils.aoa_to_sheet([['Fecha y hora', 'Usuario', 'Tipo', 'Código', 'Producto', 'Detalle (antes → después)', 'Nota'],
+    ...C.map(c => [fechaHora(c.ts), c.usuario, c.tipo, c.codigo, c.producto, detalleTxt(c), c.nota])]);
+  ws['!cols'] = [18, 14, 18, 9, 22, 60, 40].map(w => ({ wch: w }));
+  return ws;
+}
+function exportarCambios() {
+  if (!window.XLSX) return toast('No se pudo cargar la librería de Excel (revisa la conexión)', true);
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, hojaCambios(cambiosFiltrados()), 'Cambios');
+  XLSX.writeFile(wb, `Cambios_sistema_${hoy()}.xlsx`); toast('Registro de cambios descargado');
+}
+function exportarPDF() {
+  if (!window.jspdf) return toast('No se pudo cargar la librería de PDF (revisa la conexión)', true);
+  const D = datosResumen(), k = D.k;
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'letter' });
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 12;
+  const azul = [29, 36, 51];
+  const encabezado = t => {
+    doc.setFillColor(...azul); doc.rect(0, 0, W, 18, 'F');
+    doc.setTextColor(255); doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text(t, M, 11.5);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text(`${D.per}  ·  Generado ${new Date().toLocaleString('es-GT')}`, W - M, 11.5, { align: 'right' });
+    doc.setTextColor(29, 36, 51);
+  };
+  const est = { theme: 'grid', styles: { fontSize: 8.5, cellPadding: 1.8, lineColor: [227, 230, 236] }, headStyles: { fillColor: azul, textColor: 255, fontStyle: 'bold' }, alternateRowStyles: { fillColor: [248, 249, 251] }, margin: { left: M, right: M } };
+  const img = (id, x, y, maxW, maxH) => {
+    const ch = charts[id]; if (!ch) return;
+    const ratio = ch.canvas.width / ch.canvas.height;
+    let w = maxW, h = w / ratio; if (h > maxH) { h = maxH; w = h * ratio; }
+    doc.addImage(ch.toBase64Image('image/png', 1), 'PNG', x + (maxW - w) / 2, y, w, h);
+  };
+
+  // Página 1: KPIs + gráfica diaria
+  encabezado('Resumen de inventario y ventas');
+  const tarjetas = [
+    ['Ventas cobradas', Q(k.ventas)], ['Ganancia real', Q(k.ganancia)], ['Margen bruto', pct(k.margenPct)], ['Ticket promedio', Q(k.ticket)],
+    ['Inversión total', Q(k.invTotal)], ['Inversión en proceso', Q(k.enProceso)], [`${D.c.socio1} (${D.c.pct1}%)`, Q(k.s1)], [`${D.c.socio2} (${100 - D.c.pct1}%)`, Q(k.s2)],
+  ];
+  const tw = (W - 2 * M - 3 * 4) / 4;
+  tarjetas.forEach(([l, v], i) => {
+    const x = M + (i % 4) * (tw + 4), y = 24 + Math.floor(i / 4) * 20;
+    doc.setDrawColor(227, 230, 236); doc.setFillColor(255, 255, 255); doc.roundedRect(x, y, tw, 17, 2, 2, 'FD');
+    doc.setFontSize(7.5); doc.setTextColor(107, 115, 133); doc.text(l.toUpperCase(), x + 4, y + 6);
+    doc.setFontSize(13); doc.setFont('helvetica', 'bold'); doc.setTextColor(...(i === 1 ? (k.ganancia < 0 ? [194, 59, 59] : [18, 134, 90]) : azul)); doc.text(v, x + 4, y + 13.5);
+    doc.setFont('helvetica', 'normal');
+  });
+  doc.setTextColor(...azul); doc.setFontSize(11); doc.setFont('helvetica', 'bold'); doc.text('Avance de ventas diarias', M, 72); doc.setFont('helvetica', 'normal');
+  img('d', M, 75, W - 2 * M, 95);
+  doc.setFontSize(8.5); doc.setTextColor(107, 115, 133);
+  doc.text(`Unidades vendidas: ${k.uniVend}  ·  Días con venta: ${k.diasVenta}  ·  Promedio diario: ${Q(k.promDia)}  ·  Recuperación de la inversión: ${Math.round(k.recup * 100)}%  ·  Ganancia proyectada: ${Q(k.proyectada)}`, M, 176);
+
+  // Página 2: gráficas de categoría, producto, disponibilidad
+  doc.addPage(); encabezado('Análisis por categoría, producto y disponibilidad');
+  const cw = (W - 2 * M - 6) / 2;
+  doc.setFontSize(11); doc.setFont('helvetica', 'bold'); doc.text('Ventas por categoría', M, 26); doc.text('Ventas y ganancia por producto', M + cw + 6, 26); doc.setFont('helvetica', 'normal');
+  img('c', M, 29, cw, 72); img('t', M + cw + 6, 29, cw, 72);
+  doc.setFont('helvetica', 'bold'); doc.text('Disponibilidad de productos', M, 110); doc.setFont('helvetica', 'normal');
+  img('p', M, 113, cw, 72);
+  doc.autoTable({ ...est, startY: 108, margin: { left: M + cw + 6, right: M }, head: [['Categoría', 'Unid.', 'Ventas', 'Ganancia', 'Stock']],
+    body: D.cat.map(x => [x.categoria, x.unidades, Q(x.ventas), Q(x.ganancia), x.stock]), columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' } } });
+
+  // Página 3: tablas
+  doc.addPage(); encabezado('Disponibilidad y detalle');
+  const R = { halign: 'right' };
+  doc.autoTable({ ...est, startY: 24, head: [['Código', 'Producto', 'Categoría', 'Comprado', 'Vendido', 'Disponible', 'Estado', '% vendido', 'Costo u.', 'Sugerido', 'En proceso', 'Ventas', 'Ganancia']],
+    body: D.prod.map(x => [x.codigo, x.nombre, x.categoria, x.comprado, x.vendidoTotal, x.stock, x.estado, Math.round(x.pctVendido * 100) + '%', Q(cu(x.p)), Q(x.p.precioSugerido), Q(x.enProceso), Q(x.ventas), Q(x.ganancia)]),
+    foot: [['', 'Total', '', k.uniComp, k.uniComp - k.uniStock, k.uniStock, '', '', '', '', Q(k.enProceso), Q(k.ventas), Q(k.margen)]], footStyles: { fillColor: [241, 243, 247], textColor: azul, fontStyle: 'bold' },
+    columnStyles: { 3: R, 4: R, 5: R, 7: R, 8: R, 9: R, 10: R, 11: R, 12: R },
+    didParseCell: d => { if (d.section === 'body' && d.column.index === 6) d.cell.styles.textColor = { Agotado: [194, 59, 59], Bajo: [183, 121, 31], Disponible: [18, 134, 90] }[d.cell.raw]; } });
+  const VV = k.V;
+  doc.autoTable({ ...est, startY: doc.lastAutoTable.finalY + 8, head: [['Fecha', 'Código', 'Producto', 'Cant.', 'Sugerido', 'Precio real', 'Total', 'Costo', 'Ganancia', D.c.socio1, D.c.socio2, 'Cliente']],
+    body: VV.length ? VV.map(v => [v.fecha, codDe(v), v.producto, v.cantidad, Q(v.precioSugerido), Q(v.precioReal), Q(v.total), Q(v.costo), Q(v.ganancia), Q(v.socio1), Q(v.socio2), v.cliente || '']) : [['Sin ventas en el período', '', '', '', '', '', '', '', '', '', '', '']],
+    columnStyles: { 3: R, 4: R, 5: R, 6: R, 7: R, 8: R, 9: R, 10: R } });
+  if (k.G.length) doc.autoTable({ ...est, startY: doc.lastAutoTable.finalY + 8, tableWidth: 140, head: [['Fecha', 'Gasto', 'Monto']], body: k.G.map(g => [g.fecha, g.descripcion, Q(g.monto)]), columnStyles: { 2: R } });
+
+  const n = doc.getNumberOfPages();
+  for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(150); doc.text(`Página ${i} de ${n}`, W - M, H - 6, { align: 'right' }); }
+  doc.save(nombreArchivo('pdf'));
+  toast('PDF descargado');
+}
+
+/* ================= Acciones ================= */
+const acciones = {
+  async seed() {
+    if (S.productos.length && !confirm('Ya hay productos. ¿Agregar de todas formas la mercadería de diciembre?')) return;
+    if (!S.config.categorias) await DB.setConfig({ categorias: CATS_DEF });
+    let t = Date.now();
+    for (const s of SEED) await DB.add('productos', { ...nuevoProducto({ ...s, lote: 'Diciembre 2026' }), creado: t++ });
+    await registrarCambio('Carga inicial', null, [], `Se cargaron ${SEED.length} productos de la mercadería de diciembre (${sum(SEED, x => x.cantidad)} unidades, Q ${fmt(sum(SEED, x => x.costoTotal))} pagados)`);
+    toast('Mercadería de diciembre cargada con categorías y códigos');
+  },
+  async asignarCodigos() {
+    const pend = S.productos.filter(p => !p.codigo || !cats().some(c => c.nombre === p.categoria));
+    if (!pend.length) return toast('Todos los productos ya tienen categoría y código');
+    if (!S.config.categorias) await DB.setConfig({ categorias: CATS_DEF });
+    const usados = new Set(S.productos.map(p => p.codigo).filter(Boolean));
+    let n = 0;
+    for (const p of pend) {
+      const s = SEED.find(x => norm(x.nombre) === norm(p.nombre));
+      const catOk = cats().some(c => c.nombre === p.categoria);
+      const categoria = catOk ? p.categoria : (s?.categoria || 'Sin categoría');
+      let codigo = p.codigo;
+      if (!codigo) { codigo = s && !usados.has(s.codigo) ? s.codigo : genCodigo(categoria, usados); usados.add(codigo); }
+      const upd = { categoria, codigo };
+      if (!p.lote) upd.lote = catOk ? 'Diciembre 2026' : (p.categoria && p.categoria !== 'Sin categoría' ? p.categoria : 'Diciembre 2026');
+      await DB.update('productos', p.id, upd); n++;
+      await registrarCambio('Edición de producto', { ...p, ...upd }, [['Código', p.codigo, upd.codigo], ['Categoría', p.categoria, upd.categoria]], 'Asignación automática de categoría y código');
+    }
+    toast(`${n} producto(s) actualizados con categoría y código`);
+  },
+  async addProd() {
+    const nombre = $('#pNom').value.trim(), cantidad = parseInt($('#pCant').value), costoTotal = Number($('#pCosto').value), precioSugerido = Number($('#pSug').value);
+    const codigo = $('#pCod').value.trim().toUpperCase();
+    if (!nombre || !(cantidad > 0) || $('#pCosto').value === '' || !(costoTotal >= 0)) return toast('Completa nombre, cantidad y total pagado', true);
+    if (codigo && S.productos.some(p => p.codigo === codigo)) return toast('Ese código ya existe', true);
+    const np = nuevoProducto({ codigo: codigo || genCodigo($('#pCat').value), nombre, cantidad, costoTotal, precioSugerido, categoria: $('#pCat').value, lote: $('#pLote').value.trim() });
+    const id = await DB.add('productos', np);
+    await registrarCambio('Producto nuevo', { ...np, id }, [['Cantidad comprada', '', np.cantidadComprada], ['Total pagado', '', np.costoTotal], ['Costo unitario', '', np.costoUnitario], ['Precio sugerido', '', np.precioSugerido]]);
+    toast('Producto agregado');
+  },
+  editProd(id) {
+    const p = S.productos.find(x => x.id === id);
+    modal(`<h3>Editar producto</h3><div class="f" style="grid-template-columns:1fr 1fr">
+      <div style="grid-column:1/-1"><label>Nombre</label><input id="eNom" value="${esc(p.nombre)}"></div>
+      <div><label>Categoría</label><select id="eCat">${optsCat(p.categoria)}${cats().some(c => c.nombre === p.categoria) ? '' : `<option selected>${esc(p.categoria || 'Sin categoría')}</option>`}</select></div>
+      <div><label>Código</label><input id="eCod" value="${esc(p.codigo || '')}"><small class="help"><a href="#" data-act="regenCod">Generar según categoría</a></small></div>
+      <div><label>Cantidad comprada</label><input id="eCant" type="number" min="${p.cantidadComprada - p.stock}" value="${p.cantidadComprada}"></div>
+      <div><label>Total pagado (Q)</label><input id="eCosto" type="number" step="0.01" value="${p.costoTotal}"></div>
+      <div><label>Precio sugerido (Q)</label><input id="eSug" type="number" step="0.01" value="${p.precioSugerido}"></div>
+      <div><label>Lote</label><input id="eLote" value="${esc(p.lote || '')}"></div>
+      <div style="grid-column:1/-1"><label>Motivo del cambio (queda en el registro)</label><input id="eMotivo" placeholder="Ej. Corrección de precio, conteo físico..."></div>
+    </div><small class="help">Si cambias la cantidad comprada, el stock se ajusta por la diferencia. Las ventas ya hechas conservan su costo original.</small>
+    <div class="row" style="margin-top:14px"><button class="btn" data-act="saveProd" data-id="${id}">Guardar</button><button class="btn sec" data-close>Cancelar</button></div>`);
+    modal.editId = id;
+  },
+  regenCod() { const usados = new Set(S.productos.filter(p => p.id !== modal.editId).map(p => p.codigo).filter(Boolean)); $('#eCod').value = genCodigo($('#eCat').value, usados); },
+  async saveProd(id) {
+    const p = S.productos.find(x => x.id === id);
+    const cc = parseInt($('#eCant').value), ct = r2($('#eCosto').value), vendido = p.cantidadComprada - p.stock, codigo = $('#eCod').value.trim().toUpperCase();
+    if (!(cc > 0) || cc < vendido) return toast(`La cantidad no puede ser menor a lo ya vendido (${vendido})`, true);
+    if (codigo && S.productos.some(x => x.id !== id && x.codigo === codigo)) return toast('Ese código ya lo usa otro producto', true);
+    const upd = { nombre: $('#eNom').value.trim() || p.nombre, categoria: $('#eCat').value, codigo, lote: $('#eLote').value.trim(), cantidadComprada: cc, stock: cc - vendido,
+      costoTotal: ct, costoUnitario: r2(ct / cc), precioSugerido: r2($('#eSug').value) };
+    const motivo = $('#eMotivo').value.trim();
+    cerrarModal();
+    await DB.update('productos', id, upd);
+    await registrarCambio('Edición de producto', { ...p, ...upd }, [['Nombre', p.nombre, upd.nombre], ['Código', p.codigo, upd.codigo], ['Categoría', p.categoria, upd.categoria], ['Lote', p.lote, upd.lote],
+      ['Cantidad comprada', p.cantidadComprada, upd.cantidadComprada], ['Stock', p.stock, upd.stock], ['Total pagado', p.costoTotal, upd.costoTotal], ['Costo unitario', r2(cu(p)), upd.costoUnitario], ['Precio sugerido', p.precioSugerido, upd.precioSugerido]], motivo);
+    toast('Producto actualizado');
+  },
+  reab(id) {
+    const p = S.productos.find(x => x.id === id);
+    modal(`<h3>Agregar unidades: ${esc(p.nombre)}</h3><div class="f" style="grid-template-columns:1fr 1fr">
+      <div><label>Unidades nuevas</label><input id="rU" type="number" min="1" step="1"></div>
+      <div><label>Total pagado por ellas (Q)</label><input id="rC" type="number" min="0" step="0.01"></div></div>
+      <small class="help">El costo unitario se recalcula como promedio ponderado.</small>
+      <div class="row" style="margin-top:14px"><button class="btn" data-act="saveReab" data-id="${id}">Agregar</button><button class="btn sec" data-close>Cancelar</button></div>`);
+  },
+  async saveReab(id) {
+    const u = parseInt($('#rU').value), c = Number($('#rC').value);
+    if (!(u > 0) || $('#rC').value === '' || !(c >= 0)) return toast('Indica unidades y total pagado', true);
+    const p = S.productos.find(x => x.id === id), cc = p.cantidadComprada + u, ct = r2(p.costoTotal + c);
+    cerrarModal(); await DB.reabastecer(id, u, c);
+    await registrarCambio('Reabastecimiento', p, [['Cantidad comprada', p.cantidadComprada, cc], ['Stock', p.stock, p.stock + u], ['Total pagado', p.costoTotal, ct], ['Costo unitario', r2(cu(p)), r2(ct / cc)]], `Se agregaron ${u} unidades por Q ${fmt(c)}`);
+    toast('Unidades agregadas');
+  },
+  async delProd(id) {
+    const p = S.productos.find(x => x.id === id);
+    if (S.ventas.some(v => v.productoId === id && !v.anulada)) return toast('Tiene ventas registradas; anúlalas primero o edita el producto', true);
+    if (!confirm(`¿Eliminar "${p.nombre}" del inventario? No se puede deshacer.`)) return;
+    await DB.remove('productos', id);
+    await registrarCambio('Producto eliminado', p, [['Stock', p.stock, 0], ['Precio sugerido', p.precioSugerido, '']], `Se eliminó del inventario (${p.cantidadComprada} unidades compradas, Q ${fmt(p.costoTotal)})`);
+    toast('Producto eliminado');
+  },
+  async anular(id) {
+    const v = S.ventas.find(x => x.id === id);
+    if (!confirm(`¿Anular la venta de ${v.cantidad} × ${v.producto} (${Q(v.total)})? Las unidades regresan al inventario.`)) return;
+    const p = prodDe(v);
+    await DB.anular(id);
+    await registrarCambio('Venta anulada', p || { id: v.productoId, codigo: v.codigo, nombre: v.producto }, [['Stock', p ? p.stock : '', p ? p.stock + v.cantidad : '']], `Venta del ${v.fecha}: ${v.cantidad} × Q ${fmt(v.precioReal)} = Q ${fmt(v.total)}`);
+    toast('Venta anulada y stock devuelto');
+  },
+  async addGasto() {
+    const descripcion = $('#gDesc').value.trim(), monto = Number($('#gMonto').value);
+    if (!descripcion || !(monto > 0)) return toast('Escribe descripción y monto', true);
+    await DB.add('gastos', { descripcion, monto: r2(monto), fecha: $('#gFecha').value || hoy(), creado: Date.now() });
+    await registrarCambio('Gasto agregado', null, [['Monto', '', r2(monto)]], descripcion);
+    toast('Gasto registrado');
+  },
+  async delGasto(id) { const g = S.gastos.find(x => x.id === id); if (confirm('¿Eliminar este gasto?')) { await DB.remove('gastos', id); await registrarCambio('Gasto eliminado', null, [['Monto', g.monto, 0]], `${g.descripcion} (${g.fecha})`); toast('Gasto eliminado'); } },
+  async addCat() {
+    const nombre = $('#cNom').value.trim(), prefijo = $('#cPre').value.trim().toUpperCase().replace(/[^A-Z]/g, '');
+    if (!nombre || prefijo.length < 2) return toast('Escribe el nombre y un prefijo de 2 a 4 letras', true);
+    if (cats().some(c => norm(c.nombre) === norm(nombre) || c.prefijo === prefijo)) return toast('Ya existe una categoría con ese nombre o prefijo', true);
+    await DB.setConfig({ categorias: [...cats(), { nombre, prefijo }] }); toast('Categoría agregada');
+  },
+  async delCat(i) {
+    const c = cats()[+i];
+    if (S.productos.some(p => p.categoria === c.nombre)) return toast('Hay productos en esta categoría; cámbialos antes de eliminarla', true);
+    if (!confirm(`¿Eliminar la categoría "${c.nombre}"?`)) return;
+    await DB.setConfig({ categorias: cats().filter((_, j) => j !== +i) }); toast('Categoría eliminada');
+  },
+  async guardarCfg() {
+    const pct1 = Math.min(100, Math.max(0, Number($('#aP1').value)));
+    const c = cfgDef(), n = { socio1: $('#aS1').value.trim() || 'Socio 1', socio2: $('#aS2').value.trim() || 'Socio 2', pct1 };
+    await DB.setConfig(n);
+    await registrarCambio('Socios', null, [['Nombre socio 1', c.socio1, n.socio1], ['Nombre socio 2', c.socio2, n.socio2], ['% socio 1', c.pct1, pct1], ['% socio 2', 100 - c.pct1, 100 - pct1]]);
+    toast('Configuración guardada');
+  },
+  limpiarF() { filtros.mes = ''; filtros.prod = ''; filtros.cat = ''; render(); },
+  csv() {
+    const c = cfgDef();
+    const head = ['Fecha', 'Código', 'Producto', 'Categoría', 'Cantidad', 'Precio sugerido', 'Precio real', 'Total', 'Costo', 'Ganancia', c.socio1, c.socio2, 'Cliente', 'Nota', 'Estado'];
+    const rows = ventasFiltradas().map(v => [v.fecha, codDe(v), v.producto, catDe(v), v.cantidad, v.precioSugerido, v.precioReal, v.total, v.costo, v.ganancia, v.socio1, v.socio2, v.cliente, v.nota, v.anulada ? 'Anulada' : 'Activa']);
+    descargar('﻿' + [head, ...rows].map(r => r.map(x => `"${String(x ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n'), `ventas_${hoy()}.csv`, 'text/csv');
+  },
+  async addCambio() {
+    const nota = $('#cmNota').value.trim(); if (!nota) return toast('Describe el cambio', true);
+    await registrarCambio('Ajuste manual', S.productos.find(p => p.id === $('#cmProd').value) || null, [], nota); toast('Cambio registrado');
+  },
+  limpiarFC() { Object.keys(fCambio).forEach(k => fCambio[k] = ''); render(); },
+  excelCambios: exportarCambios,
+  excel: exportarExcel,
+  pdf: exportarPDF,
+  backup() { descargar(JSON.stringify({ exportado: new Date().toISOString(), ...S }, null, 2), `respaldo_inventario_${hoy()}.json`, 'application/json'); },
+  cambiarCfg() { if (confirm('¿Cambiar la conexión? Los datos guardados no se borran.')) { lsSet('invventas_mode', 'setup'); location.reload(); } },
+  guardarVenta: (id, btn) => guardarVenta(btn),
+};
+function descargar(txt, nombre, tipo) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: tipo })); a.download = nombre; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  if (b.tagName === 'A') e.preventDefault();
+  try { await acciones[b.dataset.act](b.dataset.id, b); } catch (err) { toast(err.message, true); }
+});
+$('#nav').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; ultimoProdVenta = null; render(); } });
+let qT;
+$('#app').addEventListener('input', e => {
+  const id = e.target.id;
+  if (['vProd', 'vCant', 'vReal'].includes(id)) refrescarVentaInfo();
+  if (id === 'aP1') $('#aP2').value = 100 - (Number(e.target.value) || 0);
+  if (id === 'iQ') { clearTimeout(qT); qT = setTimeout(() => { inv.q = e.target.value; render(); const i = $('#iQ'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 350); }
+});
+$('#app').addEventListener('change', e => {
+  const id = e.target.id, v = e.target.value;
+  if (id === 'vProd') refrescarVentaInfo();
+  if (id === 'pCat') $('#pCod').value = genCodigo(v);
+  if (id === 'dPeriodo') { periodo = v; render(); }
+  if (id === 'fMes') { filtros.mes = v; render(); }
+  if (id === 'fProd') { filtros.prod = v; render(); }
+  if (id === 'fCat') { filtros.cat = v; render(); }
+  if (id === 'iCat') { inv.cat = v; render(); }
+  if (id === 'iEst') { inv.estado = v; render(); }
+  const fc = { fcTipo: 'tipo', fcUsu: 'usuario', fcProd: 'prod', fcDesde: 'desde', fcHasta: 'hasta' }[id];
+  if (fc) { fCambio[fc] = v; render(); }
+});
+
+/* ================= Arranque ================= */
+function vista(v) { ['setup', 'login', 'app'].forEach(id => $('#' + id).classList.toggle('hide', id !== v)); $('#nav').classList.toggle('hide', v !== 'app'); }
+function parseCfg(t) {
+  const i = t.indexOf('{'), j = t.lastIndexOf('}');
+  if (i < 0 || j < i) throw Error('No se encontró el objeto { ... }');
+  const s = t.slice(i, j + 1).replace(/\/\/.*$/gm, '').replace(/([{,]\s*)([A-Za-z_$][\w$]*)\s*:/g, '$1"$2":').replace(/'/g, '"').replace(/,\s*}/g, '}');
+  const o = JSON.parse(s);
+  if (!o.apiKey || !o.projectId) throw Error('Faltan apiKey o projectId');
+  return o;
+}
+async function boot() {
+  const mode = lsGet('invventas_mode') || 'firebase', cfg = lsGet('invventas_fbcfg') || JSON.stringify(FIREBASE_CONFIG);
+  if (mode === 'firebase' && cfg) {
+    try { await FB.init(JSON.parse(cfg)); } catch (e) { vista('setup'); $('#cfgTxt').value = cfg; $('#cfgErr').textContent = 'No se pudo iniciar Firebase: ' + e.message; $('#cfgErr').classList.remove('hide'); return; }
+    DB = FB; $('#modoBadge').textContent = 'Firebase · ventas-jw';
+    if (!REQUIERE_LOGIN) { vista('app'); FB.subscribe(onData); render(); return; }
+    FB.onAuth(u => {
+      if (u) { vista('app'); $('#who').textContent = Object.keys(USUARIOS).find(n => USUARIOS[n] === u.email) || u.email; $('#who').classList.remove('hide'); $('#btnSalir').classList.remove('hide'); FB.subscribe(onData); render(); }
+      else { FB.unsubscribe(); vista('login'); $('#who').classList.add('hide'); $('#btnSalir').classList.add('hide'); }
+    });
+  } else if (mode === 'local') {
+    await Local.init(); DB = Local; $('#modoBadge').textContent = 'Modo local (solo este navegador)';
+    vista('app'); Local.subscribe(onData);
+  } else { vista('setup'); if (cfg) $('#cfgTxt').value = cfg; }
+}
+$('#btnConectar').onclick = () => {
+  try { const o = parseCfg($('#cfgTxt').value); lsSet('invventas_fbcfg', JSON.stringify(o)); lsSet('invventas_mode', 'firebase'); location.reload(); }
+  catch (e) { $('#cfgErr').textContent = 'Configuración no válida: ' + e.message; $('#cfgErr').classList.remove('hide'); }
+};
+$('#btnLocal').onclick = () => { lsSet('invventas_mode', 'local'); location.reload(); };
+async function sha256(t) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+  return [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+function sesionActual() { return lsGet('invventas_sesion') || ''; }
+$('#btnLogin').onclick = async () => {
+  $('#lgErr').classList.add('hide');
+  const u = $('#lgMail').value.trim().toLowerCase(), pw = $('#lgPass').value;
+  let ok = false;
+  try { ok = !!USUARIOS[u] && (await sha256(pw)) === USUARIOS[u]; } catch (e) { $('#lgErr').textContent = 'Este navegador no permite validar la contraseña.'; $('#lgErr').classList.remove('hide'); return; }
+  if (!ok) { $('#lgErr').textContent = 'Usuario o contraseña incorrectos.'; $('#lgErr').classList.remove('hide'); $('#lgPass').value = ''; return; }
+  lsSet('invventas_ultimo', u); lsSet('invventas_sesion', u); $('#lgPass').value = '';
+  iniciar();
+};
+$('#lgPass').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btnLogin').click(); });
+$('#btnSalir').onclick = () => { lsDel('invventas_sesion'); location.reload(); };
+
+function iniciar() {
+  if (!sesionActual()) { vista('login'); setTimeout(() => ($('#lgMail').value ? $('#lgPass') : $('#lgMail')).focus(), 50); return; }
+  $('#who').textContent = sesionActual(); $('#who').classList.remove('hide'); $('#btnSalir').classList.remove('hide');
+  boot();
+}
+$('#lgMail').value = lsGet('invventas_ultimo') || '';
+$('#lgMail').addEventListener('keydown', e => { if (e.key === 'Enter') $('#lgPass').focus(); });
+iniciar();
+</script>
+</body>
+</html>
